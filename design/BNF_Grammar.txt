@@ -1,0 +1,109 @@
+ COSC 455 - Project 1
+LOLCODE Markdown Language
+Student: Ethan Duyani Ataningamu Atembina Reis
+
+BNF Grammar
+Based on the instructor-provided grammar solution.
+
+TERMINALS
+
+HAI ::= "#HAI"
+KBYE ::= "#KBYE"
+OBTW ::= "#OBTW"
+TLDR ::= "#TLDR"
+MAEK ::= "#MAEK"
+OIC ::= "#OIC"
+GIMMEH ::= "#GIMMEH"
+MKAY ::= "#MKAY"
+HEAD ::= "HEAD"
+TITLE ::= "TITLE"
+PARAGRAF ::= "PARAGRAF"
+BOLD ::= "BOLD"
+LIST ::= "LIST"
+ITEM ::= "ITEM"
+NEWLINE ::= "#NEWLINE"
+LINX ::= "LINX"
+IHAZ ::= "#IHAZ"
+ITIZ ::= "#ITIZ"
+VAR ::= "VAR"
+
+VARNAME ::= any single word of letters
+VARVALUE ::= allowed text characters
+TEXT ::= allowed plain text characters
+ADDRESS ::= text without spaces
+
+TERMINAL NOTES
+
+All annotations are case-insensitive.
+The allowed text characters follow the project description.
+The # character is reserved for annotations.
+The symbol ε represents an empty production.
+
+PRODUCTION RULES
+
+<lolcode> ::= HAI <comments> <head> <optional-variable-define> <body> KBYE
+
+<comments> ::= <comment> <comments>
+             | ε
+
+<comment> ::= OBTW TEXT TLDR
+
+<head> ::= MAEK HEAD <title> MKAY
+         | ε
+
+<title> ::= GIMMEH TITLE TEXT OIC
+
+<body> ::= <inner-body> <body>
+         | ε
+
+<inner-body> ::= <paragraph>
+               | <comment>
+               | <bold>
+               | <list>
+               | <link>
+               | <newline>
+               | <variable-use>
+               | TEXT
+
+<paragraph> ::= MAEK PARAGRAF <optional-variable-define> <inner-paragraph> MKAY
+
+<inner-paragraph> ::= <inner-text> <inner-paragraph>
+                    | ε
+
+<inner-text> ::= <variable-use>
+               | <comment>
+               | <bold>
+               | <list>
+               | <link>
+               | <newline>
+               | TEXT
+
+<bold> ::= GIMMEH BOLD TEXT OIC
+
+<list> ::= MAEK LIST <list-item> <list-items> MKAY
+
+<list-items> ::= <list-item> <list-items>
+               | ε
+
+<list-item> ::= GIMMEH ITEM <optional-variable-define> <inner-list> OIC
+
+<inner-list> ::= <list-content> <inner-list>
+               | ε
+
+<list-content> ::= <bold>
+                 | <comment>
+                 | <link>
+                 | <newline>
+                 | <variable-use>
+                 | TEXT
+
+<link> ::= GIMMEH LINX ADDRESS OIC
+
+<newline> ::= NEWLINE
+
+<optional-variable-define> ::= <variable-define>
+                             | ε
+
+<variable-define> ::= IHAZ VARNAME ITIZ VARVALUE MKAY
+
+<variable-use> ::= GIMMEH VAR VARNAME OIC
