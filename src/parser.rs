@@ -23,7 +23,7 @@ pub enum Node {
     Head(Vec<Node>),
     Title(String),
     Paragraph(Vec<Node>),
-    Bold(String),
+    Bold(Vec<Node>),
     List(Vec<Node>),
     ListItem(Vec<Node>),
     Link(String),
@@ -269,15 +269,27 @@ impl SyntaxAnalyzer for Parser {
     }
 
     fn parse_bold(&mut self) -> Result<(), String> {
-        self.expect("#GIMMEH BOLD")?;
+    self.expect("#GIMMEH BOLD")?;
 
-        let text = self.take_text()?;
+    let start = self.nodes.len();
 
-        self.expect("#OIC")?;
-        self.nodes.push(Node::Bold(text));
+    self.optional_variable_define()?;
 
-        Ok(())
+    while self.current() != "#OIC" {
+        if self.current() == "#GIMMEH VAR" {
+            self.parse_variable_use()?;
+        } else {
+            self.parse_text()?;
+        }
     }
+
+    self.expect("#OIC")?;
+
+    let children = self.nodes.split_off(start);
+    self.nodes.push(Node::Bold(children));
+
+    Ok(())
+}
 
     fn parse_list(&mut self) -> Result<(), String> {
         self.expect("#MAEK LIST")?;

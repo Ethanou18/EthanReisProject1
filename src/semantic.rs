@@ -74,11 +74,14 @@ impl SemanticAnalyzer {
                     let resolved = self.process_block(children)?;
                     result.push(Node::Head(resolved));
                 }
-
-                Node::Paragraph(children) => {
-                    let resolved = self.process_block(children)?;
-                    result.push(Node::Paragraph(resolved));
-                }
+               Node::Paragraph(children) => {
+                   let resolved = self.process_block(children)?;
+                   result.push(Node::Paragraph(resolved));
+}
+               Node::Bold(children) => {
+                   let resolved = self.process_block(children)?;
+                   result.push(Node::Bold(resolved));
+}
 
                 Node::List(children) => {
                     let resolved = self.process_block(children)?;
@@ -191,6 +194,38 @@ mod tests {
             #IHAZ name #ITIZ Ethan #MKAY
             #MKAY
             #GIMMEH VAR name #OIC
+            #KBYE"
+        );
+
+        assert_eq!(result.is_err(), true);
+    }
+
+    #[test]
+    fn test_variable_inside_bold() {
+        let result = analyze_source(
+            "#HAI
+            #IHAZ lastname #ITIZ Simpson #MKAY
+            #GIMMEH BOLD
+            #GIMMEH VAR lastname #OIC
+            #OIC
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![Node::Bold(vec![
+                Node::Text("Simpson".to_string())
+            ])])
+        );
+    }
+
+    #[test]
+    fn test_undefined_variable_inside_bold() {
+        let result = analyze_source(
+            "#HAI
+            #GIMMEH BOLD
+            #GIMMEH VAR lastname #OIC
+            #OIC
             #KBYE"
         );
 
