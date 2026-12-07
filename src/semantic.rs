@@ -311,4 +311,67 @@ mod tests {
 
         assert!(result.is_err());
     }
+        #[test]
+    fn test_variable_inside_list_item() {
+        let result = analyze_source(
+            "#HAI
+            #IHAZ lastname #ITIZ Simpson #MKAY
+            #MAEK LIST
+            #GIMMEH ITEM Homer
+            #GIMMEH VAR lastname #OIC
+            #OIC
+            #MKAY
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![Node::List(vec![
+                Node::ListItem(vec![
+                    Node::Text("Homer".to_string()),
+                    Node::Text("Simpson".to_string())
+                ])
+            ])])
+        );
+    }
+
+    #[test]
+    fn test_local_variable_inside_list_item() {
+        let result = analyze_source(
+            "#HAI
+            #MAEK LIST
+            #GIMMEH ITEM
+            #IHAZ name #ITIZ Ethan #MKAY
+            #GIMMEH VAR name #OIC
+            #OIC
+            #MKAY
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![Node::List(vec![
+                Node::ListItem(vec![
+                    Node::Text("Ethan".to_string())
+                ])
+            ])])
+        );
+    }
+        
+        #[test]
+    fn test_invalid_list_variable_declaration() {
+        let result = analyze_source(
+            "#HAI
+            #MAEK LIST
+            #IHAZ name #ITIZ Ethan #MKAY
+            #GIMMEH ITEM
+            #GIMMEH VAR name #OIC
+            #OIC
+            #MKAY
+            #KBYE"
+        );
+
+        assert!(result.is_err());
+    }
+    
 }
