@@ -1,14 +1,19 @@
 mod lexer;
 mod parser;
+mod semantic;
 
 use lexer::Lexer;
 use parser::{Parser, SyntaxAnalyzer};
+use semantic::SemanticAnalyzer;
 
 fn main() {
     let source = "#HAI
         #MAEK PARAGRAF
-        #GIMMEH BOLD Hello World!
+            #IHAZ student #ITIZ Ethan #MKAY
+            #GIMMEH VAR student #OIC
         #MKAY
+
+        #GIMMEH VAR student #OIC
         #KBYE";
 
     let mut lexer = Lexer::new(source);
@@ -16,11 +21,19 @@ fn main() {
 
     let mut parser = Parser::new(tokens);
 
-    match parser.parse_lolcode() {
-        Ok(()) => {
-            println!("Syntax analysis successful!");
-            println!("{:#?}", parser.nodes);
+    if let Err(error) = parser.parse_lolcode() {
+        eprintln!("{}", error);
+        std::process::exit(1);
+    }
+
+    let mut semantic = SemanticAnalyzer::new();
+
+    match semantic.analyze(&parser.nodes) {
+        Ok(nodes) => {
+            println!("Semantic analysis successful!");
+            println!("{:#?}", nodes);
         }
+
         Err(error) => {
             eprintln!("{}", error);
             std::process::exit(1);

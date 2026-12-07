@@ -1,0 +1,199 @@
+use crate::parser::Node;
+use std::collections::HashMap;
+
+pub struct SemanticAnalyzer {
+    scopes: Vec<HashMap<String, String>>,
+}
+
+impl SemanticAnalyzer {
+    pub fn new() -> Self {
+        Self {
+            scopes: vec![HashMap::new()],
+        }
+    }
+
+    fn enter_scope(&mut self) {
+        self.scopes.push(HashMap::new());
+    }
+
+    fn exit_scope(&mut self) {
+        self.scopes.pop();
+    }
+
+    fn define_variable(&mut self, name: &str, value: &str) {
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.to_string(), value.to_string());
+        }
+    }
+
+    fn resolve_variable(&self, name: &str) -> Result<String, String> {
+        for scope in self.scopes.iter().rev() {
+            if let Some(value) = scope.get(name) {
+                return Ok(value.clone());
+            }
+        }
+
+        Err(format!(
+            "Semantic error: Variable '{}' is not defined in the current scope",
+            name
+        ))
+    }
+
+    pub fn analyze(&mut self, nodes: &[Node]) -> Result<Vec<Node>, String> {
+        self.scopes.clear();
+        self.enter_scope();
+
+        self.process_nodes(nodes)
+    }
+
+    fn process_block(&mut self, nodes: &[Node]) -> Result<Vec<Node>, String> {
+        self.enter_scope();
+
+        let result = self.process_nodes(nodes);
+
+        self.exit_scope();
+
+        result
+    }
+
+    fn process_nodes(&mut self, nodes: &[Node]) -> Result<Vec<Node>, String> {
+        let mut result = Vec::new();
+
+        for node in nodes {
+            match node {
+                Node::VariableDefine(name, value) => {
+                    self.define_variable(name, value);
+                }
+
+                Node::VariableUse(name) => {
+                    let value = self.resolve_variable(name)?;
+                    result.push(Node::Text(value));
+                }
+
+                Node::Head(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::Head(resolved));
+                }
+
+                Node::Paragraph(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::Paragraph(resolved));
+                }
+
+                Node::List(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::List(resolved));
+                }
+
+                Node::ListItem(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::ListItem(resolved));
+                }
+
+                _ => {
+                    result.push(node.clone());
+                }
+            }
+        }
+
+        Ok(result)
+    }
+} #[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::Lexer;
+    use crate::parser::{Parser, SyntaxAnalyzer};
+
+    fn analyze_source(source: &str) -> Result<Vec<Node>, String> {
+        let mut lexer = Lexer::new(source);
+        let mut parser = Parser::new(lexer.tokenize());
+
+        parser.parse_lolcode()?;
+
+        let mut semantic = SemanticAnalyzer::new();
+        semantic.analyze(&parser.nodes)
+    }
+
+    #[test]
+    fn test_global_variable() {
+        let result = analyze_source(
+            "#HAI
+            #IHAZ name #ITIZ Ethan #MKAY
+            #GIMMEH VAR name #OIC
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![Node::Text("Ethan".to_string())])
+        );
+    }
+
+    #[test]
+    fn test_undefined_variable() {
+        let result = analyze_source(
+            "#HAI #GIMMEH VAR name #OIC #KBYE"
+        );
+
+        assert_eq!(result.is_err(), true);
+    }
+
+    #[test]
+    fn test_local_variable() {
+        let result = analyze_source(
+            "#HAI
+            #MAEK PARAGRAF
+            #IHAZ name #ITIZ Ethan #MKAY
+            #GIMMEH VAR name #OIC
+            #MKAY
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![Node::Paragraph(vec![
+                Node::Text("Ethan".to_string())
+            ])])
+        );
+    }
+
+    #[test]
+    fn test_variable_shadowing() {
+        let result = analyze_source(
+            "#HAI
+            #IHAZ name #ITIZ Josh #MKAY
+            #GIMMEH VAR name #OIC
+            #MAEK PARAGRAF
+            #IHAZ name #ITIZ Jon #MKAY
+            #GIMMEH VAR name #OIC
+            #MKAY
+            #GIMMEH VAR name #OIC
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![
+                Node::Text("Josh".to_string()),
+                Node::Paragraph(vec![
+                    Node::Text("Jon".to_string())
+                ]),
+                Node::Text("Josh".to_string())
+            ])
+        );
+    }
+
+    #[test]
+    fn test_out_of_scope_variable() {
+        let result = analyze_source(
+            "#HAI
+            #MAEK PARAGRAF
+            #IHAZ name #ITIZ Ethan #MKAY
+            #MKAY
+            #GIMMEH VAR name #OIC
+            #KBYE"
+        );
+
+        assert_eq!(result.is_err(), true);
+    }
+}
