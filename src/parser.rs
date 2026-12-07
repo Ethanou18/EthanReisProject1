@@ -150,18 +150,20 @@ impl SyntaxAnalyzer for Parser {
     }
 
     fn parse_head(&mut self) -> Result<(), String> {
-        self.expect("#MAEK HEAD")?;
+    self.expect("#MAEK HEAD")?;
 
-        let start = self.nodes.len();
+    let start = self.nodes.len();
 
-        self.parse_title()?;
-        self.expect("#MKAY")?;
+    self.optional_variable_define()?;
 
-        let children = self.nodes.split_off(start);
-        self.nodes.push(Node::Head(children));
+    self.parse_title()?;
+    self.expect("#MKAY")?;
 
-        Ok(())
-    }
+    let children = self.nodes.split_off(start);
+    self.nodes.push(Node::Head(children));
+
+    Ok(())
+}
 
    fn parse_title(&mut self) -> Result<(), String> {
     self.expect("#GIMMEH TITLE")?;

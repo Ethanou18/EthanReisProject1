@@ -272,4 +272,43 @@ mod tests {
 
         assert_eq!(result.is_err(), true);
     }
+        #[test]
+    fn test_variable_inside_head() {
+        let result = analyze_source(
+            "#HAI
+            #MAEK HEAD
+            #IHAZ name #ITIZ Ethan #MKAY
+            #GIMMEH TITLE
+            #GIMMEH VAR name #OIC
+            #OIC
+            #MKAY
+            #KBYE"
+        );
+
+        assert_eq!(
+            result,
+            Ok(vec![Node::Head(vec![
+                Node::Title(vec![
+                    Node::Text("Ethan".to_string())
+                ])
+            ])])
+        );
+    }
+
+    #[test]
+    fn test_head_variable_out_of_scope() {
+        let result = analyze_source(
+            "#HAI
+            #MAEK HEAD
+            #IHAZ name #ITIZ Ethan #MKAY
+            #GIMMEH TITLE
+            #GIMMEH VAR name #OIC
+            #OIC
+            #MKAY
+            #GIMMEH VAR name #OIC
+            #KBYE"
+        );
+
+        assert!(result.is_err());
+    }
 }

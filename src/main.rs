@@ -9,8 +9,8 @@ use semantic::SemanticAnalyzer;
 fn main() {
     let source = "#HAI
         #MAEK HEAD
+            #IHAZ name #ITIZ Ethan #MKAY
             #GIMMEH TITLE
-                #IHAZ name #ITIZ Ethan #MKAY
                 #GIMMEH VAR name #OIC
             #OIC
         #MKAY
