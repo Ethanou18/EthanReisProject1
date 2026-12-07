@@ -21,7 +21,7 @@ pub trait SyntaxAnalyzer {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
     Head(Vec<Node>),
-    Title(String),
+    Title(Vec<Node>),
     Paragraph(Vec<Node>),
     Bold(Vec<Node>),
     List(Vec<Node>),
@@ -163,16 +163,28 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
-    fn parse_title(&mut self) -> Result<(), String> {
-        self.expect("#GIMMEH TITLE")?;
+   fn parse_title(&mut self) -> Result<(), String> {
+    self.expect("#GIMMEH TITLE")?;
 
-        let text = self.take_text()?;
+    let start = self.nodes.len();
 
-        self.expect("#OIC")?;
-        self.nodes.push(Node::Title(text));
+    self.optional_variable_define()?;
 
-        Ok(())
+    while self.current() != "#OIC" {
+        if self.current() == "#GIMMEH VAR" {
+            self.parse_variable_use()?;
+        } else {
+            self.parse_text()?;
+        }
     }
+
+    self.expect("#OIC")?;
+
+    let children = self.nodes.split_off(start);
+    self.nodes.push(Node::Title(children));
+
+    Ok(())
+}
 
     fn parse_comment(&mut self) -> Result<(), String> {
         self.expect("#OBTW")?;

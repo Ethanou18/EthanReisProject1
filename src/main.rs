@@ -8,10 +8,12 @@ use semantic::SemanticAnalyzer;
 
 fn main() {
     let source = "#HAI
-        #IHAZ lastname #ITIZ Simpson #MKAY
-        #GIMMEH BOLD
-            #GIMMEH VAR lastname #OIC
-        #OIC
+        #MAEK HEAD
+            #GIMMEH TITLE
+                #IHAZ name #ITIZ Ethan #MKAY
+                #GIMMEH VAR name #OIC
+            #OIC
+        #MKAY
         #KBYE";
 
     let mut lexer = Lexer::new(source);
