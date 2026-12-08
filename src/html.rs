@@ -1,12 +1,16 @@
+//! Converts the syntax tree into HTML.
+
 use crate::parser::Node;
 
 pub struct HtmlGenerator;
 
 impl HtmlGenerator {
+    // Generates the complete HTML document.
     pub fn generate(nodes: &[Node]) -> String {
         format!("<html>\n{}\n</html>", Self::render_nodes(nodes))
     }
 
+    // Converts each node into HTML and joins them together.
     fn render_nodes(nodes: &[Node]) -> String {
         nodes
             .iter()
@@ -15,6 +19,7 @@ impl HtmlGenerator {
             .join(" ")
     }
 
+    // Converts each type of node into its corresponding HTML.
     fn render_node(node: &Node) -> String {
         match node {
             Node::Head(children) => Self::wrap("head", children),
@@ -30,6 +35,7 @@ impl HtmlGenerator {
             Node::ListItem(children) => Self::wrap("li", children),
 
             Node::Link(address) => {
+                // Adds HTTPS to addresses that start with www.
                 let url = if address.starts_with("www.") {
                     format!("https://{}", address)
                 } else {
@@ -51,18 +57,22 @@ impl HtmlGenerator {
                 format!("<!-- {} -->", text)
             }
 
+            // Variable definitions do not need to appear in the HTML.
             Node::VariableDefine(_, _) => String::new(),
 
+            // All variables should already have been resolved.
             Node::VariableUse(name) => {
                 panic!("Unresolved variable: {}", name)
             }
         }
     }
 
+    // Places the content between opening and closing HTML tags.
     fn wrap(tag: &str, children: &[Node]) -> String {
         format!("<{}>{}</{}>", tag, Self::render_nodes(children), tag)
     }
 
+    // Replaces special characters so they are displayed correctly in HTML.
     fn escape_html(text: &str) -> String {
         text.replace('&', "&amp;")
             .replace('<', "&lt;")
@@ -70,6 +80,8 @@ impl HtmlGenerator {
             .replace('"', "&quot;")
     }
 }
+
+// Tests that each type of node produces the correct HTML.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,16 +134,12 @@ mod tests {
 
     #[test]
     fn test_link() {
-    let nodes = vec![
-        Node::Link("www.towson.edu".to_string())
-    ];
+        let nodes = vec![Node::Link("www.towson.edu".to_string())];
 
-    let html = HtmlGenerator::generate(&nodes);
+        let html = HtmlGenerator::generate(&nodes);
 
-    assert!(html.contains(
-        "<a href=\"https://www.towson.edu\">www.towson.edu</a>"
-    ));
-}
+        assert!(html.contains("<a href=\"https://www.towson.edu\">www.towson.edu</a>"));
+    }
 
     #[test]
     fn test_newline() {

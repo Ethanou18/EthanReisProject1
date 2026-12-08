@@ -1,31 +1,40 @@
+//! Handles variable definitions, values, and scoping.
+
 use crate::parser::Node;
 use std::collections::HashMap;
 
+// Each HashMap stores the variables belonging to a scope.
 pub struct SemanticAnalyzer {
     scopes: Vec<HashMap<String, String>>,
 }
 
 impl SemanticAnalyzer {
+    // Starts with an empty global scope.
     pub fn new() -> Self {
         Self {
             scopes: vec![HashMap::new()],
         }
     }
 
+    // Creates a new scope when entering a block.
     fn enter_scope(&mut self) {
         self.scopes.push(HashMap::new());
     }
 
+    // Removes the local scope when leaving a block.
     fn exit_scope(&mut self) {
         self.scopes.pop();
     }
 
+    // Stores the variable and its value in the current scope.
     fn define_variable(&mut self, name: &str, value: &str) {
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name.to_string(), value.to_string());
         }
     }
 
+    // Looks for a variable starting from the closest scope.
+    // Returns an error if the variable cannot be found.
     fn resolve_variable(&self, name: &str) -> Result<String, String> {
         for scope in self.scopes.iter().rev() {
             if let Some(value) = scope.get(name) {
@@ -39,6 +48,7 @@ impl SemanticAnalyzer {
         ))
     }
 
+    // Resets the scopes before analyzing a new document.
     pub fn analyze(&mut self, nodes: &[Node]) -> Result<Vec<Node>, String> {
         self.scopes.clear();
         self.enter_scope();
@@ -46,6 +56,7 @@ impl SemanticAnalyzer {
         self.process_nodes(nodes)
     }
 
+    // Processes a block in its own scope and removes it afterward.
     fn process_block(&mut self, nodes: &[Node]) -> Result<Vec<Node>, String> {
         self.enter_scope();
 
@@ -56,6 +67,8 @@ impl SemanticAnalyzer {
         result
     }
 
+    // Goes through the syntax tree and replaces variable references
+    // with their actual values.
     fn process_nodes(&mut self, nodes: &[Node]) -> Result<Vec<Node>, String> {
         let mut result = Vec::new();
 
@@ -70,22 +83,23 @@ impl SemanticAnalyzer {
                     result.push(Node::Text(value));
                 }
 
+                // Each block is processed with its own scope.
                 Node::Head(children) => {
                     let resolved = self.process_block(children)?;
                     result.push(Node::Head(resolved));
                 }
-               Node::Paragraph(children) => {
-                   let resolved = self.process_block(children)?;
-                   result.push(Node::Paragraph(resolved));
-}
-               Node::Bold(children) => {
-                   let resolved = self.process_block(children)?;
-                   result.push(Node::Bold(resolved));
-}                  
-Node::Title(children) => {
-    let resolved = self.process_block(children)?;
-    result.push(Node::Title(resolved));
-}
+                Node::Paragraph(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::Paragraph(resolved));
+                }
+                Node::Bold(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::Bold(resolved));
+                }
+                Node::Title(children) => {
+                    let resolved = self.process_block(children)?;
+                    result.push(Node::Title(resolved));
+                }
 
                 Node::List(children) => {
                     let resolved = self.process_block(children)?;
@@ -97,6 +111,7 @@ Node::Title(children) => {
                     result.push(Node::ListItem(resolved));
                 }
 
+                // Other nodes are kept as they are.
                 _ => {
                     result.push(node.clone());
                 }
@@ -105,12 +120,16 @@ Node::Title(children) => {
 
         Ok(result)
     }
-} #[cfg(test)]
+}
+
+// Tests variable resolution, scoping, and error handling.
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::{Parser, SyntaxAnalyzer};
 
+    // Runs the source through the lexer, parser, and semantic analyzer.
     fn analyze_source(source: &str) -> Result<Vec<Node>, String> {
         let mut lexer = Lexer::new(source);
         let mut parser = Parser::new(lexer.tokenize());
@@ -127,20 +146,15 @@ mod tests {
             "#HAI
             #IHAZ name #ITIZ Ethan #MKAY
             #GIMMEH VAR name #OIC
-            #KBYE"
+            #KBYE",
         );
 
-        assert_eq!(
-            result,
-            Ok(vec![Node::Text("Ethan".to_string())])
-        );
+        assert_eq!(result, Ok(vec![Node::Text("Ethan".to_string())]));
     }
 
     #[test]
     fn test_undefined_variable() {
-        let result = analyze_source(
-            "#HAI #GIMMEH VAR name #OIC #KBYE"
-        );
+        let result = analyze_source("#HAI #GIMMEH VAR name #OIC #KBYE");
 
         assert_eq!(result.is_err(), true);
     }
@@ -153,17 +167,17 @@ mod tests {
             #IHAZ name #ITIZ Ethan #MKAY
             #GIMMEH VAR name #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
-            Ok(vec![Node::Paragraph(vec![
-                Node::Text("Ethan".to_string())
-            ])])
+            Ok(vec![Node::Paragraph(vec![Node::Text("Ethan".to_string())])])
         );
     }
 
+    // Checks that a local variable takes priority over a global one
+    // with the same name.
     #[test]
     fn test_variable_shadowing() {
         let result = analyze_source(
@@ -175,21 +189,20 @@ mod tests {
             #GIMMEH VAR name #OIC
             #MKAY
             #GIMMEH VAR name #OIC
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
             Ok(vec![
                 Node::Text("Josh".to_string()),
-                Node::Paragraph(vec![
-                    Node::Text("Jon".to_string())
-                ]),
+                Node::Paragraph(vec![Node::Text("Jon".to_string())]),
                 Node::Text("Josh".to_string())
             ])
         );
     }
 
+    // A local variable should not be available outside its block.
     #[test]
     fn test_out_of_scope_variable() {
         let result = analyze_source(
@@ -198,7 +211,7 @@ mod tests {
             #IHAZ name #ITIZ Ethan #MKAY
             #MKAY
             #GIMMEH VAR name #OIC
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(result.is_err(), true);
@@ -212,14 +225,12 @@ mod tests {
             #GIMMEH BOLD
             #GIMMEH VAR lastname #OIC
             #OIC
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
-            Ok(vec![Node::Bold(vec![
-                Node::Text("Simpson".to_string())
-            ])])
+            Ok(vec![Node::Bold(vec![Node::Text("Simpson".to_string())])])
         );
     }
 
@@ -230,12 +241,13 @@ mod tests {
             #GIMMEH BOLD
             #GIMMEH VAR lastname #OIC
             #OIC
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(result.is_err(), true);
     }
-        #[test]
+
+    #[test]
     fn test_variable_inside_title() {
         let result = analyze_source(
             "#HAI
@@ -245,16 +257,14 @@ mod tests {
             #GIMMEH VAR name #OIC
             #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
-            Ok(vec![Node::Head(vec![
-                Node::Title(vec![
-                    Node::Text("Ethan".to_string())
-                ])
-            ])])
+            Ok(vec![Node::Head(vec![Node::Title(vec![Node::Text(
+                "Ethan".to_string()
+            )])])])
         );
     }
 
@@ -267,12 +277,13 @@ mod tests {
             #GIMMEH VAR name #OIC
             #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(result.is_err(), true);
     }
-        #[test]
+
+    #[test]
     fn test_variable_inside_head() {
         let result = analyze_source(
             "#HAI
@@ -282,16 +293,14 @@ mod tests {
             #GIMMEH VAR name #OIC
             #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
-            Ok(vec![Node::Head(vec![
-                Node::Title(vec![
-                    Node::Text("Ethan".to_string())
-                ])
-            ])])
+            Ok(vec![Node::Head(vec![Node::Title(vec![Node::Text(
+                "Ethan".to_string()
+            )])])])
         );
     }
 
@@ -306,12 +315,13 @@ mod tests {
             #OIC
             #MKAY
             #GIMMEH VAR name #OIC
-            #KBYE"
+            #KBYE",
         );
 
         assert!(result.is_err());
     }
-        #[test]
+
+    #[test]
     fn test_variable_inside_list_item() {
         let result = analyze_source(
             "#HAI
@@ -321,17 +331,15 @@ mod tests {
             #GIMMEH VAR lastname #OIC
             #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
-            Ok(vec![Node::List(vec![
-                Node::ListItem(vec![
-                    Node::Text("Homer".to_string()),
-                    Node::Text("Simpson".to_string())
-                ])
-            ])])
+            Ok(vec![Node::List(vec![Node::ListItem(vec![
+                Node::Text("Homer".to_string()),
+                Node::Text("Simpson".to_string())
+            ])])])
         );
     }
 
@@ -345,20 +353,18 @@ mod tests {
             #GIMMEH VAR name #OIC
             #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(
             result,
-            Ok(vec![Node::List(vec![
-                Node::ListItem(vec![
-                    Node::Text("Ethan".to_string())
-                ])
-            ])])
+            Ok(vec![Node::List(vec![Node::ListItem(vec![Node::Text(
+                "Ethan".to_string()
+            )])])])
         );
     }
-        
-        #[test]
+
+    #[test]
     fn test_invalid_list_variable_declaration() {
         let result = analyze_source(
             "#HAI
@@ -368,10 +374,9 @@ mod tests {
             #GIMMEH VAR name #OIC
             #OIC
             #MKAY
-            #KBYE"
+            #KBYE",
         );
 
         assert!(result.is_err());
     }
-    
 }

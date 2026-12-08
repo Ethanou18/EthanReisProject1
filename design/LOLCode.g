@@ -1,20 +1,20 @@
- grammar LOLCode;
+grammar LOLCode;
 
 lolcode
     : HAI (options {greedy=true;} : comment)*
-      head? variableDefine* body KBYE EOF
+      head? variableDefine? body KBYE EOF
     ;
 
 comment
-    : OBTW text TLDR
+    : OBTW WORD+ TLDR
     ;
 
 head
-    : HEAD title MKAY
+    : HEAD variableDefine? title MKAY
     ;
 
 title
-    : TITLE text OIC
+    : TITLE variableDefine? (text | variableUse)* OIC
     ;
 
 body
@@ -33,7 +33,7 @@ innerBody
     ;
 
 paragraph
-    : PARAGRAF variableDefine* innerParagraph MKAY
+    : PARAGRAF variableDefine? innerParagraph MKAY
     ;
 
 innerParagraph
@@ -51,7 +51,7 @@ innerText
     ;
 
 bold
-    : BOLD text OIC
+    : BOLD variableDefine? (text | variableUse)* OIC
     ;
 
 list
@@ -59,7 +59,7 @@ list
     ;
 
 listItem
-    : ITEM variableDefine* innerList OIC
+    : ITEM variableDefine? innerList OIC
     ;
 
 innerList
@@ -84,7 +84,7 @@ newline
     ;
 
 variableDefine
-    : IHAZ WORD ITIZ text MKAY
+    : IHAZ WORD ITIZ WORD+ MKAY
     ;
 
 variableUse
@@ -92,7 +92,7 @@ variableUse
     ;
 
 text
-    : (options {greedy=true;} : WORD)+
+    : WORD
     ;
 
 HAI      : '#' H A I;

@@ -1,3 +1,7 @@
+//! Checks the order of tokens and builds a syntax tree
+//! that represents the LOLCODE document.
+
+// Defines the parsing functions needed for the different grammar rules.
 pub trait SyntaxAnalyzer {
     fn parse_lolcode(&mut self) -> Result<(), String>;
     fn parse_head(&mut self) -> Result<(), String>;
@@ -18,6 +22,8 @@ pub trait SyntaxAnalyzer {
     fn parse_text(&mut self) -> Result<(), String>;
 }
 
+// Represents the different parts of a LOLCODE document.
+// Some nodes contain other nodes, which allows us to build a tree.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
     Head(Vec<Node>),
@@ -34,6 +40,8 @@ pub enum Node {
     VariableUse(String),
 }
 
+// Stores the tokens received from the lexer, the current position,
+// and the nodes created while parsing.
 pub struct Parser {
     tokens: Vec<String>,
     position: usize,
@@ -41,6 +49,8 @@ pub struct Parser {
 }
 
 impl Parser {
+    // Creates a new parser with the tokens provided by the lexer.
+    // Starts at the first token with an empty syntax tree.
     pub fn new(tokens: Vec<String>) -> Self {
         Self {
             tokens,
@@ -49,6 +59,8 @@ impl Parser {
         }
     }
 
+    // Returns the current token without moving forward.
+    // Returns an empty string if there are no tokens left.
     fn current(&self) -> &str {
         self.tokens
             .get(self.position)
@@ -56,12 +68,15 @@ impl Parser {
             .unwrap_or("")
     }
 
+    // Moves to the next token if one is still available.
     fn advance(&mut self) {
         if self.position < self.tokens.len() {
             self.position += 1;
         }
     }
 
+    // Creates an error message showing where the syntax error
+    // occurred and what token was found.
     fn error(&self, message: &str) -> String {
         format!(
             "Syntax error at token {}: {}. Found: {:?}",
@@ -71,6 +86,8 @@ impl Parser {
         )
     }
 
+    // Checks whether the current token matches what the grammar expects.
+    // Moves forward if it matches or returns an error if it does not.
     fn expect(&mut self, expected: &str) -> Result<(), String> {
         if self.current() == expected {
             self.advance();
@@ -80,6 +97,8 @@ impl Parser {
         }
     }
 
+    // Reads a regular text token.
+    // An empty token or an annotation cannot be used as plain text.
     fn take_text(&mut self) -> Result<String, String> {
         let token = self.current().to_string();
 
@@ -91,6 +110,7 @@ impl Parser {
         Ok(token)
     }
 
+    // Reads a variable name and makes sure it only contains letters.
     fn take_name(&mut self) -> Result<String, String> {
         let name = self.take_text()?;
 
@@ -101,6 +121,8 @@ impl Parser {
         Ok(name)
     }
 
+    // Parses a variable definition if one is present.
+    // Otherwise, continues without changing anything.
     fn optional_variable_define(&mut self) -> Result<(), String> {
         if self.current() == "#IHAZ" {
             self.parse_variable_define()?;
@@ -109,6 +131,8 @@ impl Parser {
         Ok(())
     }
 
+    // Parses one item inside a list, including its contents
+    // and any optional variable definition.
     fn parse_list_item(&mut self) -> Result<(), String> {
         self.expect("#GIMMEH ITEM")?;
 
@@ -119,6 +143,7 @@ impl Parser {
 
         self.expect("#OIC")?;
 
+        // Groups the nodes created inside this item into one ListItem node.
         let children = self.nodes.split_off(start);
         self.nodes.push(Node::ListItem(children));
 
@@ -127,13 +152,17 @@ impl Parser {
 }
 
 impl SyntaxAnalyzer for Parser {
+    // Starting point of the parser.
+    // Checks that the document follows the main LOLCODE grammar.
     fn parse_lolcode(&mut self) -> Result<(), String> {
         self.expect("#HAI")?;
 
+        // A document can have comments before its head or body.
         while self.current() == "#OBTW" {
             self.parse_comment()?;
         }
 
+        // The head section is optional.
         if self.current() == "#MAEK HEAD" {
             self.parse_head()?;
         }
@@ -142,6 +171,7 @@ impl SyntaxAnalyzer for Parser {
         self.parse_body()?;
         self.expect("#KBYE")?;
 
+        // Nothing should appear after the closing annotation.
         if !self.current().is_empty() {
             return Err(self.error("Unexpected content after #KBYE"));
         }
@@ -149,45 +179,51 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Parses the head section, which contains the title
+    // and may contain a variable definition.
     fn parse_head(&mut self) -> Result<(), String> {
-    self.expect("#MAEK HEAD")?;
+        self.expect("#MAEK HEAD")?;
 
-    let start = self.nodes.len();
+        let start = self.nodes.len();
 
-    self.optional_variable_define()?;
+        self.optional_variable_define()?;
 
-    self.parse_title()?;
-    self.expect("#MKAY")?;
+        self.parse_title()?;
+        self.expect("#MKAY")?;
 
-    let children = self.nodes.split_off(start);
-    self.nodes.push(Node::Head(children));
+        // Groups everything inside the head into a single Head node.
+        let children = self.nodes.split_off(start);
+        self.nodes.push(Node::Head(children));
 
-    Ok(())
-}
-
-   fn parse_title(&mut self) -> Result<(), String> {
-    self.expect("#GIMMEH TITLE")?;
-
-    let start = self.nodes.len();
-
-    self.optional_variable_define()?;
-
-    while self.current() != "#OIC" {
-        if self.current() == "#GIMMEH VAR" {
-            self.parse_variable_use()?;
-        } else {
-            self.parse_text()?;
-        }
+        Ok(())
     }
 
-    self.expect("#OIC")?;
+    // Parses the title of the document.
+    // The title can contain regular text and variable references.
+    fn parse_title(&mut self) -> Result<(), String> {
+        self.expect("#GIMMEH TITLE")?;
 
-    let children = self.nodes.split_off(start);
-    self.nodes.push(Node::Title(children));
+        let start = self.nodes.len();
 
-    Ok(())
-}
+        self.optional_variable_define()?;
 
+        while self.current() != "#OIC" {
+            if self.current() == "#GIMMEH VAR" {
+                self.parse_variable_use()?;
+            } else {
+                self.parse_text()?;
+            }
+        }
+
+        self.expect("#OIC")?;
+
+        let children = self.nodes.split_off(start);
+        self.nodes.push(Node::Title(children));
+
+        Ok(())
+    }
+
+    // Reads the text between the opening and closing comment annotations.
     fn parse_comment(&mut self) -> Result<(), String> {
         self.expect("#OBTW")?;
 
@@ -199,8 +235,10 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Parses the main content of the document until it reaches #KBYE.
     fn parse_body(&mut self) -> Result<(), String> {
         while self.current() != "#KBYE" {
+            // Reaching the end without #KBYE means the document is incomplete.
             if self.current().is_empty() {
                 return Err(self.error("Missing #KBYE"));
             }
@@ -215,6 +253,7 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Parses a paragraph and groups its contents into a Paragraph node.
     fn parse_paragraph(&mut self) -> Result<(), String> {
         self.expect("#MAEK PARAGRAF")?;
 
@@ -231,6 +270,7 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Reads the contents of a paragraph until its closing annotation.
     fn parse_inner_paragraph(&mut self) -> Result<(), String> {
         while self.current() != "#MKAY" {
             if self.current().is_empty() {
@@ -243,6 +283,8 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Looks at the current token to decide which parsing function to call.
+    // This allows the parser to handle different types of content.
     fn parse_inner_text(&mut self) -> Result<(), String> {
         match self.current() {
             "#GIMMEH VAR" => self.parse_variable_use(),
@@ -255,6 +297,8 @@ impl SyntaxAnalyzer for Parser {
         }
     }
 
+    // Reads a variable definition by collecting its name and value.
+    // Stores both in a node for the semantic analyzer to process later.
     fn parse_variable_define(&mut self) -> Result<(), String> {
         self.expect("#IHAZ")?;
 
@@ -271,6 +315,8 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Reads a reference to a variable and stores its name.
+    // The actual value will be resolved during semantic analysis.
     fn parse_variable_use(&mut self) -> Result<(), String> {
         self.expect("#GIMMEH VAR")?;
 
@@ -282,29 +328,32 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Parses bold content, which can include regular text,
+    // variable references, and an optional variable definition.
     fn parse_bold(&mut self) -> Result<(), String> {
-    self.expect("#GIMMEH BOLD")?;
+        self.expect("#GIMMEH BOLD")?;
 
-    let start = self.nodes.len();
+        let start = self.nodes.len();
 
-    self.optional_variable_define()?;
+        self.optional_variable_define()?;
 
-    while self.current() != "#OIC" {
-        if self.current() == "#GIMMEH VAR" {
-            self.parse_variable_use()?;
-        } else {
-            self.parse_text()?;
+        while self.current() != "#OIC" {
+            if self.current() == "#GIMMEH VAR" {
+                self.parse_variable_use()?;
+            } else {
+                self.parse_text()?;
+            }
         }
+
+        self.expect("#OIC")?;
+
+        let children = self.nodes.split_off(start);
+        self.nodes.push(Node::Bold(children));
+
+        Ok(())
     }
 
-    self.expect("#OIC")?;
-
-    let children = self.nodes.split_off(start);
-    self.nodes.push(Node::Bold(children));
-
-    Ok(())
-}
-
+    // Parses a list and groups its items into a single List node.
     fn parse_list(&mut self) -> Result<(), String> {
         self.expect("#MAEK LIST")?;
 
@@ -319,6 +368,8 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // A list must contain at least one item.
+    // Keeps parsing items as long as another item annotation is found.
     fn parse_list_items(&mut self) -> Result<(), String> {
         self.parse_list_item()?;
 
@@ -329,6 +380,7 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Handles the different types of content allowed inside a list item.
     fn parse_inner_list(&mut self) -> Result<(), String> {
         while self.current() != "#OIC" {
             match self.current() {
@@ -344,6 +396,7 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Reads a hyperlink address and makes sure it contains no whitespace.
     fn parse_link(&mut self) -> Result<(), String> {
         self.expect("#GIMMEH LINX")?;
 
@@ -359,6 +412,7 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Creates a newline node when the newline annotation is found.
     fn parse_newline(&mut self) -> Result<(), String> {
         self.expect("#NEWLINE")?;
         self.nodes.push(Node::Newline);
@@ -366,6 +420,7 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 
+    // Reads regular text and stores it in a Text node.
     fn parse_text(&mut self) -> Result<(), String> {
         let text = self.take_text()?;
         self.nodes.push(Node::Text(text));
@@ -373,16 +428,21 @@ impl SyntaxAnalyzer for Parser {
         Ok(())
     }
 }
+
+// Tests valid and invalid LOLCODE syntax.
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::lexer::Lexer;
 
+    // Helper function that converts source code into tokens
+    // and uses those tokens to create a parser for testing.
     fn create_parser(source: &str) -> Parser {
         let mut lexer = Lexer::new(source);
         Parser::new(lexer.tokenize())
     }
 
+    // Checks that a basic LOLCODE document is accepted.
     #[test]
     fn test_valid_document() {
         let mut parser = create_parser("#HAI Hello #KBYE");
@@ -390,35 +450,36 @@ mod tests {
         assert_eq!(parser.parse_lolcode(), Ok(()));
     }
 
+    // Makes sure a properly opened and closed paragraph is accepted.
     #[test]
     fn test_valid_paragraph() {
-        let mut parser = create_parser(
-            "#HAI #MAEK PARAGRAF Hello #MKAY #KBYE"
-        );
+        let mut parser = create_parser("#HAI #MAEK PARAGRAF Hello #MKAY #KBYE");
 
         assert_eq!(parser.parse_lolcode(), Ok(()));
     }
 
+    // Checks that a bold annotation without its closing #OIC
+    // produces a syntax error.
     #[test]
     fn test_missing_oic() {
-        let mut parser = create_parser(
-            "#HAI #GIMMEH BOLD Hello #KBYE"
-        );
+        let mut parser = create_parser("#HAI #GIMMEH BOLD Hello #KBYE");
 
         assert_eq!(parser.parse_lolcode().is_err(), true);
     }
 
+    // Makes sure a paragraph cannot be placed inside another paragraph.
     #[test]
     fn test_nested_paragraph() {
         let mut parser = create_parser(
             "#HAI #MAEK PARAGRAF
             #MAEK PARAGRAF Hello
-            #MKAY #MKAY #KBYE"
+            #MKAY #MKAY #KBYE",
         );
 
         assert_eq!(parser.parse_lolcode().is_err(), true);
     }
 
+    // Checks that a document without #KBYE is rejected.
     #[test]
     fn test_missing_kbye() {
         let mut parser = create_parser("#HAI Hello");
@@ -426,25 +487,28 @@ mod tests {
         assert_eq!(parser.parse_lolcode().is_err(), true);
     }
 
+    // Checks that a list containing multiple items is accepted.
     #[test]
     fn test_valid_list() {
         let mut parser = create_parser(
             "#HAI #MAEK LIST
             #GIMMEH ITEM First #OIC
             #GIMMEH ITEM Second #OIC
-            #MKAY #KBYE"
+            #MKAY #KBYE",
         );
 
         assert_eq!(parser.parse_lolcode(), Ok(()));
     }
 
+    // Makes sure variable definitions and variable references
+    // follow the correct grammar rules.
     #[test]
     fn test_variable_syntax() {
         let mut parser = create_parser(
             "#HAI
             #IHAZ name #ITIZ Ethan #MKAY
             #GIMMEH VAR name #OIC
-            #KBYE"
+            #KBYE",
         );
 
         assert_eq!(parser.parse_lolcode(), Ok(()));

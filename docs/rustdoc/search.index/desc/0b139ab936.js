@@ -1,0 +1,1 @@
+rd_("AoReturns the argument unchanged.00000000000CdTranslation of resolved syntax tree nodes into HTML.BaCalls <code>U::from(self)</code>.00000000000BgLexical analysis and token recognition.CeRecursive-descent syntax analysis and syntax tree \xe2\x80\xa6CbIntegration of the compiler\xe2\x80\x99s processing stages.BnStatic variable scoping and semantic analysis.")

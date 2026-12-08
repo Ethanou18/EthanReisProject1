@@ -48,10 +48,10 @@ PRODUCTION RULES
 
 <comment> ::= OBTW TEXT TLDR
 
-<head> ::= MAEK HEAD <title> MKAY
+<head> ::= MAEK HEAD <optional-variable-define> <title> MKAY
          | ε
 
-<title> ::= GIMMEH TITLE TEXT OIC
+<title> ::= GIMMEH TITLE <optional-variable-define> <inline-content> OIC
 
 <body> ::= <inner-body> <body>
          | ε
@@ -78,8 +78,10 @@ PRODUCTION RULES
                | <newline>
                | TEXT
 
-<bold> ::= GIMMEH BOLD TEXT OIC
-
+<bold> ::= GIMMEH BOLD <optional-variable-define> <inline-content> OIC
+<inline-content> ::= TEXT <inline-content>
+                   | <variable-use> <inline-content>
+                   | ε
 <list> ::= MAEK LIST <list-item> <list-items> MKAY
 
 <list-items> ::= <list-item> <list-items>

@@ -1,0 +1,5 @@
+#HAI
+#MAEK PARAGRAF
+#GIMMEH VAR student #OIC
+#MKAY
+#KBYE
